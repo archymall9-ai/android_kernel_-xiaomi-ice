@@ -17,35 +17,9 @@ jobs:
         with:
           path: kernel
 
-      - name: Set up BakaSU
-        working-directory: kernel
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh -o "$RUNNER_TEMP/bakasu-setup.sh"
-          bash "$RUNNER_TEMP/bakasu-setup.sh" main
-          git apply --unidiff-zero --directory=KernelSU bakasu-arm32-close.diff
-
       - name: Install ARM32 runtime
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf
 
-      - name: Fix BakaSU arm32 patch_memory.c syntax bug
-        working-directory: kernel
-        run: |
-          FILE="drivers/kernelsu/hook/arm32/patch_memory.c"
-          python3 -c '
-          from pathlib import Path
-          p = Path("'"$FILE"'")
-          txt = p.read_text()
-          old = """#ifdef CONFIG_ARM_LPAE
-                  }
-              }
-          #endif"""
-          new = """        }
-              }
-          #endif"""
-          assert old in txt, "Target blok tidak ditemukan"
-          p.write_text(txt.replace(old, new, 1))
-          '
-         
       - name: Build Kernel
         uses: malnarchy/kernel_build_action@copilot/arm32-compiler-selection
         env:
@@ -55,7 +29,6 @@ jobs:
           config: ice_defconfig
           arch: arm
           ksu: false
-          merge-configs: '["arch/arm/configs/ice_bakasu.config"]'
           disable-lto: true
           anykernel3: true
           anykernel3-device: ice
@@ -76,7 +49,7 @@ jobs:
       - name: Publish corrected AnyKernel3 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Anykernel3-flasher
+          name: Anykernel3-ice-arm32-no-ksu
           path: build/
           if-no-files-found: error
           overwrite: true
