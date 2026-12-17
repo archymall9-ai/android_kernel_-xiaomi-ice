@@ -17,6 +17,13 @@ jobs:
         with:
           path: kernel
 
+      - name: Set up BakaSU with ARM32 manual-hook fixes
+        working-directory: kernel
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh -o "$RUNNER_TEMP/bakasu-setup.sh"
+          bash "$RUNNER_TEMP/bakasu-setup.sh" 963810b7a14406599ced98b8d64107921b01a951
+          git apply --unidiff-zero --directory=KernelSU bakasu-arm32-close.diff
+
       - name: Install ARM32 runtime
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf
 
@@ -28,7 +35,9 @@ jobs:
           kernel-url: ./kernel/
           config: ice_defconfig
           arch: arm
+          # Keep the manually installed BakaSU tree; do not let the action replace it with upstream KSU.
           ksu: false
+          merge-configs: '["arch/arm/configs/ice_bakasu.config"]'
           disable-lto: true
           anykernel3: true
           anykernel3-device: ice
@@ -49,7 +58,7 @@ jobs:
       - name: Publish corrected AnyKernel3 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Anykernel3-ice-arm32-no-ksu
+          name: Anykernel3-ice-arm32-bakasu
           path: build/
           if-no-files-found: error
           overwrite: true
